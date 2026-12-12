@@ -14,4 +14,4 @@ learned anything a user can rely on.
 The question for each fix is simple: does it change behaviour, or only the
 instructions?
 
-Results are expected in December 2026. Nothing here is measured yet.
+This is a proposal. I have no measurements or scheduled release date.
