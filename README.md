@@ -1,38 +1,36 @@
 # extraction-evals
 
-How I decide whether a prompt change to a production LLM pipeline actually
-helped. The pipeline powers [Tardeo](https://tardeo.ai), a free agenda of
-evening plans in Málaga, Sevilla, Fuengirola and Marbella: a vision model reads
-what about 70 venues post, extracts the events, and code publishes them every day.
+**Did not replicate.** A prompt edit cut false alarms from 8 to 5 on the
+400 images I used to develop it. On 331 later observations the two prompts
+tied 1–1. Removing exact repeats and development matches left 325 images
+and the same tie. [The report](REPORT.md) explains why reviewing just 15
+flagged items also changed the shipped prompt's publish misses from 8 to 2.
 
-**The result, in short (October study).** A prompt change (`narrower`) cut false alarms from 8 to 5 on
-400 images and shipped under an acceptance rule fixed in advance. Its rules had
-been written from errors on those same images, so I ran it again on 331 images
-seen after it shipped. There both prompts had 1 false alarm: the gain did not
-replicate. On the same new images, my review of the 15 items where two models
-disagreed changed the production model's count from 8 misses to 2. Full write-up:
-[`REPORT.md`](REPORT.md), which also covers a November follow-up: a fresh blind-labelled set, and an adversarial review by models from two other vendors that found five flaws in my own method.
+[Tardeo](https://tardeo.ai) helps people find plans in Málaga, Sevilla,
+Fuengirola and Marbella. A vision model reads posts and code checks whether
+the events have already ended. From 28 November to 11 December 2026 the logs
+show 4,752 Sonnet analyses and 1,445 catalogue IDs first seen by UTC date.
+IDs can repeat the same event. Estimated API spend was $27.10. Subscription
+usage had a separate $17.11 list-price equivalent.
 
 ## Case studies: after the extraction step
 
-Three shorter studies measure changes further down the pipeline, with synthetic
-examples and real aggregate numbers: a rule-then-model check for who hosts a
-plan, replaying history in both directions for a date-splitting rule, and a
-trade-off in duplicate detection, with a bench bug that first made one judge
-look worse than it was. Start at
-[`docs/case-studies/index.md`](docs/case-studies/index.md).
+The [three studies](docs/case-studies/index.md) follow a plan from host
+credit to date splitting and duplicate detection. A reported net gain of
+three correct credits in 120 still missed four thresholds. Replaying 3,128
+eligible analyses found one lost split, none gained and three changed.
+For duplicates, 1,865 labelled pairs supported weighted estimates, with
+cards shared across the two diagnostic partitions.
 
 ## When a prompt change is proposed
 
-A change to the extraction prompt or its schema, from me or from a coding agent
-working on the service, is run against the current prompt on the same images and
-scored here. It is accepted only if, on all items pooled, it has no more
-publish-level misses than the current setup, and it has fewer false alarms (or
-costs less with no more false alarms). The exact text is in
-[`docs/hit-rule.md`](docs/hit-rule.md). I make that call; it is a check a person
-applies, not an automatic gate. That includes edits that look unrelated: a
-change to an unrelated field description in the extraction schema changed two
-answers on the held-out set.
+My [written rule](docs/hit-rule.md) compares both prompts on the same
+items. Pool the results and require no increase in publish misses, plus
+fewer false alarms or a lower cost with no more false alarms. I make the
+decision. The October edit shipped on 13 October, before the first dated
+record of that rule on 15 October. I can't establish when I settled on it.
+The workflow now calls for a held-out check. Even a change to an unrelated
+schema description coincided with two changed answers in a replay.
 
 ## How an image is scored (October study)
 
@@ -52,21 +50,16 @@ flowchart LR
     K --> E[error, stays in<br/>the denominator]
 ```
 
-The flip rate (items whose runs disagree) is counted on the raw answers, before
-the policy. A flip count alone hides run-to-run spread: on a new held-out set,
-across 5 runs of one model false alarms ranged 3 to 8 and misses 10 to 12, while
-9 of 250 items flipped. So report the per-run range next to the flip count. What counts as each
-outcome was written down before any number existed: [`docs/hit-rule.md`](docs/hit-rule.md).
+A flip means runs disagree on whether an item is an event. The public
+scorer counts flips **before expiry**. The private tables originally counted
+them **after expiry**. In November Sonnet flipped on 10/250 before and 9/250
+after. Across five runs it missed 10–12 events and raised 3–8 false alarms.
 
-The harness:
-
-- counts **misses and false alarms apart**, because they cost different things;
-- keeps **errors in the denominator**, so a model cannot score better by failing;
-- scores at **two levels**, what the model read and what would be published, so a
-  past event stopped by the policy gets its own count instead of disappearing;
-- reports the **flip rate** and the **per-run range** of misses and false alarms,
-  and a paired exact McNemar test between two models;
-- is the **acceptance check** for a prompt change (see above).
+The scorer separates misses from false alarms and shows what the expiry
+check caught. Failed items count toward the total but can hide misses.
+Items without a key drop out entirely. The paired exact McNemar test skips
+pairs with an error on either side. Before comparing, check that every item
+has a key and every expected run is present, and set a limit on errors.
 
 ## Run it
 
@@ -80,41 +73,47 @@ npm run score -- examples/synthetic        # scores every answers-*.json there;
 `prompts/extract-v1.md` is a short stand-in written for this repo. It asks for
 the same decision production makes (event or not, start, end, weekdays) but it
 is not the production prompt, which also writes the post text and is not
-published. The numbers in `REPORT.md` come from the production prompt, run
-privately.
+published. The prompt comparisons in `REPORT.md` used private runs.
 
 `examples/synthetic/answers-fixture.json` is written by hand to show every
-outcome. It is not a model's output. To score a real model on the synthetic set
-(20 images, well under a dollar):
+outcome. It is not a model's output. To run a paid comparison, set
+`ANTHROPIC_API_KEY` in your environment and choose a new label each time.
+Reusing a label overwrites its answers file.
 
 ```bash
-ANTHROPIC_API_KEY=... npm run run-model -- examples/synthetic claude-sonnet-5-5 --runs 2
+npm run run-model -- examples/synthetic claude-sonnet-5-5 --runs 2 --label trial-1
 npm run score -- examples/synthetic
 ```
 
-`examples/synthetic/answers-claude-sonnet-5-5.json` is a real run of that command
-(16 October 2026, under a dollar): no misses and no false alarms on the 20 posters,
-which are easy by design. They show the method, not the model.
-
-`npm run posters` re-renders the 20 posters from `examples/synthetic/posters.json`.
-Every venue, act and offer in them is invented.
+`npm run posters` renders 20 posters from `examples/synthetic/posters.json`.
+The stored Sonnet answers date from 16 October 2026, before the poster
+labels and layout changed. The item IDs and key stayed the same. Those
+answers score zero misses and zero false alarms. No new model run tested
+the revised artwork.
 
 ## What the tests lock
 
-The 31 tests in `src/__tests__/score.test.ts` pin the rules that change the
-numbers: errors stay in the denominator; a tie votes "not an event"; the policy
-runs on each answer before the vote; the flip rate is counted before the policy;
-a real event dropped for a wrong past end is a publish miss, not a read miss; a
-date-only end lasts the whole day; a time with no offset reads the same on every
-machine; full weekday names match three-letter keys. The paired comparison is
-locked too: exact McNemar values, symmetry, large counts, the per-run range, and
-the discordant-pair counts for misses, false alarms and combined errors, with
-errored items skipped and counted.
+The scorer tests in `src/__tests__/score.test.ts` cover failed items,
+strict majorities, ties, expiry before voting and raw flips. They also
+cover date-only ends, time zones, weekday formats and the distinction
+between a read miss and a publish miss. Paired tests check exact McNemar
+values, per-run ranges and how many pairs drop out due to errors.
 
-Code: `src/score.ts` (the rules, no I/O), `src/cli.ts` (reads the files, prints
-the table), `scripts/run-model.ts` (runs a Claude model with
-`prompts/extract-v1.md`).
+The scoring rules live in `src/score.ts`. The command-line interface
+in `src/cli.ts` reads files and prints results. `scripts/run-model.ts`
+runs a Claude model with `prompts/extract-v1.md`.
 
 ## Author
 
 Nacho González-Garilleti. MIT licence.
+
+## Verified vs not verified
+
+**Verified (12 December 2026).** A model-assisted review of stored results
+reproduced the October tie and the November per-run ranges. The owner
+reviewed flagged October items. November used model labels and excluded
+ten disputed items. I kept Sonnet.
+
+**Not verified.** This does not establish a general prompt improvement or
+a production error rate. The public files let you rerun synthetic scoring.
+The production prompt, real posts and private labels stay private.

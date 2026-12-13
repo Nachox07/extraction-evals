@@ -1,11 +1,11 @@
 {
- "note": "Synthetic posters. Every venue, act and offer is invented. Each item is seen on Thursday 2026-10-08 at 14:00 Madrid time unless it says otherwise. `why` says what the item tests.",
+ "note": "Synthetic posters. Venue and performer names are placeholders. Each item is seen on Thursday 2026-10-08 at 14:00 Madrid time unless it says otherwise. `why` says what the item tests.",
  "items": [
   {
    "id": "s01",
    "lines": [
-    "SALA FARO",
-    "Los Vecinos del Quinto",
+    "Venue A",
+    "Band X",
     "en concierto",
     "Sábado 10 de octubre · 21:00"
    ],
@@ -20,7 +20,7 @@
   {
    "id": "s02",
    "lines": [
-    "Bar La Esquina",
+    "Venue B",
     "JAM SESSION",
     "Todos los jueves",
     "22:00 · entrada libre"
@@ -38,7 +38,7 @@
   {
    "id": "s03",
    "lines": [
-    "Gracias por lo de anoche!",
+    "¡Gracias por anoche!",
     "Qué noche más bonita",
     "Nos vemos pronto"
    ],
@@ -75,13 +75,13 @@
    "key": {
     "event": false
    },
-   "why": "food photo with no offer or date"
+   "why": "dessert description with no offer or date"
   },
   {
    "id": "s06",
    "lines": [
     "Noche de Boleros",
-    "con Trío Malva",
+    "con Act Y",
     "Viernes 2 de octubre · 21:30"
    ],
    "bg": "#3e1f1f",
@@ -111,7 +111,8 @@
   {
    "id": "s08",
    "lines": [
-    "CERRADO POR VACACIONES",
+    "VACACIONES",
+    "Cerrado",
     "del 13 al 20 de octubre",
     "Volvemos con más ganas"
    ],
@@ -127,7 +128,7 @@
    "lines": [
     "2x1 EN CÓCTELES",
     "Hoy de 19:00 a 21:00",
-    "Terraza Brisa"
+    "Venue C"
    ],
    "bg": "#ff6f61",
    "fg": "#ffffff",
@@ -141,7 +142,7 @@
    "id": "s10",
    "lines": [
     "ÚLTIMAS ENTRADAS",
-    "Tributo a Queen",
+    "Tributo a Band X",
     "17 OCT · 22:00"
    ],
    "bg": "#000000",
@@ -155,10 +156,10 @@
   {
    "id": "s11",
    "lines": [
-    "OCTUBRE EN SALA FARO",
-    "10 · Jazz con Ana Rivas",
-    "17 · Rock: Los Tábanos",
-    "24 · Flamenco: Peña Sur"
+    "OCTUBRE EN Venue A",
+    "10 · Jazz con Act Y",
+    "17 · Rock: Band X",
+    "24 · Flamenco: Act Z"
    ],
    "bg": "#14213d",
    "fg": "#fca311",
@@ -170,7 +171,8 @@
   {
    "id": "s12",
    "lines": [
-    "BUSCAMOS CAMARERO/A",
+    "BUSCAMOS",
+    "Camarero/a",
     "Jornada completa",
     "Envía tu CV por privado"
    ],
@@ -202,7 +204,8 @@
   {
    "id": "s14",
    "lines": [
-    "FÚTBOL EN PANTALLA GIGANTE",
+    "FÚTBOL",
+    "en pantalla gigante",
     "Domingo 11 · 18:30",
     "Cubos de cerveza 10 €"
    ],
@@ -294,7 +297,7 @@
    "lines": [
     "Esta noche lo petamos",
     "Gracias por venir",
-    "Siguiente: domingo 18 · Cumbia Club"
+    "Siguiente: domingo 18 · Act Y"
    ],
    "bg": "#0b090a",
    "fg": "#f5f3f4",

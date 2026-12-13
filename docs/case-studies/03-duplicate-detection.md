@@ -1,83 +1,80 @@
-# Case study 3: a trade-off in duplicate detection, and a bench bug
+# Duplicate detection and the eight-card limit
 
-**Status: the stricter rule shipped with its switch off by default. November
-2026.**
+**The stricter rule cut estimated wrong merges from 18 to two but left
+18 more duplicates.** Both versions scored about 96% overall. The choice
+depends on how much it hurts to hide a real event versus showing one twice.
 
-## The problem
+Imagine that Venue A and Band X both announce Friday's concert. Those cards
+should merge. If the venue hosts two different acts that night, merging the
+cards could hide one gig.
 
-The same plan reaches the pipeline more than once. Venue A posts its Friday
-gig on Monday and again on Thursday. Band X posts the same gig from its own
-account. A listings site has it too. Each copy should become one card, not
-three.
+## How 1,865 labels became a weighted estimate
 
-Two errors pull in opposite directions:
+The first measurement used a database snapshot from 16 October 2026
+and a separate pool of model extractions from 3–12 October. Cards qualified if they shared a city and day
+or came from the same account within three days. It excluded pairs of cards
+split from the same programme.
 
-- a **wrong merge** joins two different plans, and one of them disappears from
-  the agenda;
-- a **missed duplicate** leaves two cards for one plan, which looks sloppy.
+| Candidate group | Pairs | Labelled |
+|---|---:|---:|
+| A rule matched | 970 | 970 |
+| Shared identifying word, place or account | 775 | 775 |
+| Remainder, sampled at random | 2,209 | 120 |
+| Total | 3,954 | 1,865 |
 
-A wrong merge is worse: a missed duplicate is visible and harmless, a wrong
-merge hides a real plan and nobody notices. So the target was fewer wrong
-merges, at an acceptable cost in missed duplicates.
+One model read the listing text without seeing the rule decisions. A second
+model checked 478 pairs, including 100 random agreements with the rules.
+I settled the 19 disputes between labellers. The labels were 822 same,
+957 different and 86 unsure. I excluded the unsure pairs from scoring.
 
-## The data
+Each sampled pair from the remainder represents 2,209/120 pairs. The other
+pairs have weight one. None of the 120 was labelled “same”, so weighting
+changes only the “different” count among the scored pairs.
 
-3,868 labelled pairs of cards, each labelled "same plan" or "different plans":
+| Source | Same | Different | Weighted same | Weighted different |
+|---|---:|---:|---:|---:|
+| Database | 718 | 841 | 718 | 2,791 |
+| Extraction pool | 104 | 116 | 104 | 255 |
 
-| Source | Same | Different |
-|---|---|---|
-| Database (cards the pipeline made) | 718 | 2,791 |
-| Other sources | 104 | 255 |
+The 1,779 scored pairs represent an estimated 3,868 pairs after weighting
+and rounding. All error counts below use that weighting. Several pairs can
+refer to one concert, so a count of misses cannot tell us how many concerts
+appeared twice.
 
-So 822 labelled duplicates in all.
+## Which mistake gets through?
 
-How the pairs were chosen and labelled. A candidate pair is two cards in the
-same city on the same day, or from the same account within three days.
-Candidates were sampled in layers: pairs some rule already merges, pairs that
-share an identifying word, place or account, and a random sample of the rest.
-For the first measurement (1,865 pairs), one model labelled every pair blind,
-from the listing text only and without seeing any rule's answer. A second
-model labelled again every pair where the first contradicted a rule, plus 100
-random agreements. The owner settled the 19 pairs where the two disagreed. The
-later pairs that bring the total to 3,868 are not documented here in the same
-detail.
+| Source | Old wrong merges | Strict wrong merges | Old misses | Strict misses |
+|---|---:|---:|---:|---:|
+| Database | 18 | 2 | 126 | 129 |
+| Extraction pool | 0 | 0 | 16 | 31 |
+| Combined | 18 | 2 | 142 | 160 |
 
-## A stricter rule: a trade-off, not a win
+The November web switch for the stricter rule defaulted to off. The
+extraction pool accounts for 15 of the 18 extra misses.
 
-| Rule | Wrong merges | Missed duplicates | Right overall |
-|---|---|---|---|
-| Old rule | 18 | 142 | about 96% |
-| Stricter rule | 2 (−89%) | 160 (+13%) | about 96% |
+I also checked two partitions made by hashing only the first card's
+account in each pair. Counting both sides reveals 26 accounts and 73 cards
+in both database partitions. The pool partitions share six accounts and
+13 cards. Full-set results also informed tuning. These partitions can
+diagnose problems but cannot provide an independent test.
 
-Accuracy overall is the same either way, so it cannot decide this. What changes
-is which error you get. The stricter rule removes almost all wrong merges and
-pays for it with 18 more missed duplicates. That is a product choice, not a
-measurement, so the rule shipped with its switch off by default.
+For example, in the odd database partition, wrong merges fell from 17 to
+two and misses fell from 70 to 43. The direction of the miss count reverses
+on the full database. To test generalisation I would freeze the rule in
+an earlier window and keep linked cards together across the split.
 
-The database pairs were split into two halves by a hash of the posting
-account, so one account's cards never sit in both halves. The rule was shaped
-on one half, but it was adjusted while full-set results were visible, so the
-other half is a weaker check than a clean freeze. On that half, wrong merges
-went from 17 to 2 and missed duplicates from 70 to 43. The missed duplicates
-moved the other way from the full set (down, not up). That difference was not
-investigated, so the miss side should be read as uncertain. A re-run on later
-cards, with fresh labels, is planned.
+## When the benchmark hid duplicates
 
-## Small-model judges on top: a result I nearly got wrong
+I tried two ways of asking a model for help. One compared pairs. The
+other grouped cards by venue and day and asked the model to find matches
+within each list. The first benchmark cut lists into chunks of eight cards.
+When two copies of a concert fell in different chunks, the model never
+saw them together.
 
-The stricter rule leaves 129 missed duplicates in the database pairs. Two ways
-of adding a small model were tried.
-
-- **Pairwise judge.** The model sees two cards the rule did not merge and
-  answers "same plan or not".
-- **Venue-day list judge.** The model sees every card for one venue on one day
-  as a list, and groups the ones that are the same plan. The idea was that seeing
-  the whole day at once gives more context, at fewer calls.
-
-The first run said the list idea lost. It did not. My bench capped each list at
-8 cards, so bigger venue-days were cut into pieces, and duplicates that fell in
-different pieces could never be grouped. With the cap raised to 25, which no
-group exceeds, the numbers are these.
+Raising the limit to 25 let all 142 groups fit. The list judge recovered
+74 of the 124 labelled duplicates separated by the old limit. The earlier
+run cost $0.058. The corrected run added $0.006 for 14 calls with 270
+cache hits, bringing the two runs to $0.064.
 
 Database pairs (718 duplicates):
 
@@ -88,7 +85,7 @@ Database pairs (718 duplicates):
 | + venue-day list judge | 2 | 94 |
 | List judge alone | 0 | 309 |
 
-Other sources (104 duplicates):
+Extraction pool (104 duplicates):
 
 | Rule | Wrong merges | Missed duplicates |
 |---|---|---|
@@ -97,109 +94,51 @@ Other sources (104 duplicates):
 | + venue-day list judge | 0 | 28 |
 | List judge alone | 0 | 50 |
 
-On the held-out half of the database pairs, the list judge on top of the rule
-had 2 wrong merges and 40 missed; the pairwise judge had 2 and 42. The
-corrected run cost about $0.064 in total. Each judge was run once, with no
-repeats.
+The pairwise combination missed 90 database pairs and the list
+combination missed 94. In the odd database partition the order reversed,
+with 42 and 40 misses respectively and two wrong merges each. One run per
+judge gives no estimate of run-to-run variation or evidence of equivalence.
 
-The honest verdict: the list judge is about as good as the pairwise judge, not
-clearly worse. It made no wrong merges of its own; the 2 in its rows come from
-the rule. The gap in the first run came mostly from my own bench's cap. The
-lesson is one sentence: before concluding an idea lost, check the harness that
-measured it.
+## What place matching misses
 
-```mermaid
-flowchart LR
-    A[822 labelled duplicates] --> S{Same place key<br/>and same day?}
-    S -->|yes: 624| R[Reachable by a<br/>same-place, same-day check]
-    S -->|no: 198| U[Different place key,<br/>same day]
-    U --> N[About 95: same venue<br/>written differently]
-    U --> H[About 88: promoter or relay<br/>against the venue]
-    U --> L[About 15: labelling errors]
-```
+Of the 822 pairs labelled “same”, 624 shared a place key and day. The
+remaining 198 (24.1%) shared a day but had different place keys. A matcher
+that requires the same place key misses them. Account or headline rules
+can still find many.
 
-## The structural finding
+The original grouping excluded 322 pairs in total, including the 124
+separated only by the limit. A seeded sample of **40 from those 322**
+included 13 such cases. That left 27 examples with different place keys.
 
-198 of the 822 pairs labelled as duplicates (24%) are out of reach of any check that
-compares cards from the same place on the same day. All 198 have a different
-place key on the same day; none differ by day. An earlier version of this page
-said 322. That count included 124 pairs that shared a place and a day and were
-split only by the same 8-card cap.
+| Explanation | Observed in 27 | Rough estimate across 198 |
+|---|---:|---:|
+| Same venue written differently | 13 | 95 |
+| Promoter or relay versus venue | 12 | 88 |
+| Apparent label error | 2 | 15 |
 
-A seeded sample of 40 of the 198, scaled up, splits them roughly like this:
+Several examples came from the same events. I would use these estimates
+to choose what to try next, without treating them as precise counts.
 
-- **About 95: the same venue written two ways.** Venue A on one card, "Sala
-  Venue A" on the other. The fix is place-name normalisation.
-- **About 88: a promoter or relay against the venue.** Venue A relays Band X's
-  gig at Venue B: one card is filed under Venue A, the other under Venue B. The
-  fix is a canonical host identity (case study 1). A fixed alias table is
-  unsafe, because one promoter uses several venues.
-- **About 15: labelling errors.** The pair is not really a duplicate.
+## What normalising venue names bought
 
-These shares come from one seeded sample of 40 pairs, concentrated in a few
-events, so treat them as rough proportions, not precise counts. The sample also
-suggests some of the 198 are labelling errors rather than real duplicates. Per-session cards (case study 2)
-recover none of the 198, since none of them differ by day.
+A separate 17 November benchmark made 79 of the 198 pairs comparable by
+place. The strict rule alone moved from 129 to 128 database misses, with
+no change on the odd partition. Most newly comparable pairs already had
+other matching signals. Just six became new candidates for the pairwise
+judge, which merged three correctly and made no new wrong merges.
 
-No same-place, same-day check can see these pairs, however smart it is. That
-caps every matcher above, the judges included. The fix is better identity
-upstream, so that copies of one plan land under the same key in the first
-place.
+That run kept the strict rule's original key and changed eligibility for the
+judge. Database misses fell from 88 to 85, including 42 to 39 on the odd
+partition. The 148 calls cost about $0.26. Compare 85 with 88 here, since
+the earlier 90 and 94 came from a different comparison.
 
-## What the external review advised against
+## Verified vs not verified
 
-The method was reviewed externally. Two recommendations:
+**Verified (12 December 2026).** The label records and October and November
+benchmarks support the raw sample, weighting, shared cards, list limit,
+recorded costs and the separate venue-name comparison.
 
-- **Do not adopt a full record-linkage stack** (a Fellegi–Sunter model, for
-  example through Splink) at about 100 new records a day. The setup and tuning
-  cost does not pay back at this volume, and the structural gap above is not a
-  matching problem.
-- **Avoid unrestricted transitive clustering.** If A matches B and B matches C,
-  merging all three lets one wrong link chain unrelated plans together. Merges
-  stay pairwise, or bounded.
-
-## Before and after
-
-| | Old rule | Stricter rule | Stricter rule + pairwise model judge |
-|---|---|---|---|
-| Venue A posts the same gig on Monday and Thursday | One card | One card | One card |
-| Two different gigs at Venue A on the same night, similar titles | Sometimes one card (wrong merge) | Two cards | Two cards |
-| Venue A relays Band X at Venue B | Two cards | Two cards (different place keys: out of reach) | Two cards (out of reach) |
-| Wrong merges, database pairs (718 duplicates) | 18 | 2 | 2 |
-| Missed duplicates, database pairs | 126 | 129 | 90 |
-| Wrong merges, other sources (104 duplicates) | 0 | 0 | 0 |
-| Missed duplicates, other sources | 16 | 31 | 25 |
-
-The stricter rule alone is a trade: fewer wrong merges, more misses. The
-stricter rule plus the pairwise judge is better on both counts for the
-database pairs: wrong merges 18 → 2, missed duplicates 126 → 90. On the
-smaller other-sources set it still misses more than the old rule (25 against
-16). That is a known weakness.
-
-The relay row stays out of reach for every column. It is one of the 198
-duplicates under a different place key, described above.
-
-## Caveats
-
-- **Database pairs come from cards the pipeline made.** They show the
-  pipeline's own kind of duplicates; pairs it never produced are not in them.
-- **No run-to-run range is reported for the judges.** Each judge was run once.
-  A difference of a few pairs between judges may be noise. 90 against 94 is
-  within that, so the two judges are level on this data.
-- **The out-of-reach split is a 40-pair sample.** The shares are rough:
-  one seeded sample, concentrated in a few events.
-- **"Right overall" hides the trade-off.** About 96% for both rules is true and
-  useless for the decision.
-- **The held-out half is not a clean freeze.** The rule was adjusted while
-  full-set results were visible, and its miss count disagrees in direction with
-  the full-set count, as noted above.
-
-## What was verified, and what was not
-
-- **Verified:** the counts in each table, on the labelled pairs; the corrected
-  list-judge run with the 25-card cap and its cost; the 198 of 822 duplicates
-  under a different place key on the same day.
-- **Not verified:** how the stricter rule behaves on new posts after it is
-  switched on; the exact split of the 198, which comes from a 40-pair sample;
-  whether place-name normalisation and a canonical host recover them, which is
-  the claim the next work has to test.
+**Not verified.** No independent sign-off on the corrected judge run,
+repeat-run spread or estimate of what visitors saw. I would test the
+stricter rule and judge on later, separately labelled cards before choosing
+between the judges.

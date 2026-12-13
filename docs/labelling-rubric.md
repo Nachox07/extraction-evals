@@ -4,6 +4,12 @@ The rubric a labeller (a person or a model) follows to build the answer key. It 
 generic on purpose: no production prompt wording, and no venue, account or post
 names.
 
+**Scope of the November 2026 study.** These instructions preserve an
+ambiguity in the original labels. The public-attendance rule below rejects
+restricted plans, yet the closed-group field assumes they can be positive.
+Treat that boundary as unresolved when interpreting the results. A new
+evaluation should resolve it and relabel affected items before comparison.
+
 ## The one question
 
 At the moment the item was seen, could a member of the public still attend this
@@ -67,4 +73,7 @@ two models that share the instructions will agree with each other whether or not
 they are right. Agreement between model labellers is not truth when they share
 the prompt under test. So the rubric above is written independently, every
 labeller reads the same one, and labellers are blind to each other and to the
-model being scored. Items where labellers disagree are scored apart, not voted in.
+model being scored. In November, ten disputed
+items were excluded from the main comparison. Agreement on the event
+decision did not require unanimity on the date. Two matching dates could
+supply the day.
